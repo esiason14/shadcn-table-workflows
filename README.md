@@ -1,4 +1,4 @@
-# shadcn-table-workflows
+# Table Workflows for shadcn
 
 A working orders table built with React, TypeScript, Vite, Tailwind CSS, shadcn/ui, and TanStack Table v8. Filter orders, edit a reference inline, and update the status of selected orders in one request.
 
