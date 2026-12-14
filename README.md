@@ -121,3 +121,24 @@ Render `OrderAuditHistory` when the drawer should open. Pass the order ID, a `lo
 Click **Import CSV** and download the sample to try the workflow. Upload a CSV with an `id` column and at least one of `reference` or `status`. Blank values leave the corresponding field unchanged. Preview the changes, then apply the valid rows. Unknown IDs, duplicate IDs, invalid statuses, and unchanged rows are skipped.
 
 The workbench uses the existing adapter methods for each order. When both fields change, it saves the reference first and reports any partial save in the results. The sample includes an invalid status and uses ORD-1047 to demonstrate a status save failure on the first attempt after a reload. Imports support up to 100 rows per file.
+
+## Table sorting and page size
+
+Orders start with the newest **Placed** date first, with 15 orders per page. Set
+`initialSorting` to choose a starting column and direction, or pass an empty
+array to start in the order supplied by `initialOrders`. Set `initialPageSize`
+to a positive integer to change the number of rows per page. Invalid page sizes
+use the default of 15. On smaller screens, **Sort by** includes columns that
+aren’t visible in the table.
+
+```tsx
+<OrdersWorkbench
+  initialOrders={orders}
+  api={ordersApi}
+  initialSorting={[{ id: "totalCents", desc: true }]}
+  initialPageSize={25}
+/>
+```
+
+The sortable column IDs are `id`, `customer`, `status`, `createdAt`, and
+`totalCents`. The table filters and sorts the loaded orders before paging them.

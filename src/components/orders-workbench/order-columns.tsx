@@ -1,7 +1,7 @@
 import type { ColumnDef, RowData } from "@tanstack/react-table"
 import { History } from "lucide-react"
 import { Checkbox } from "@/components/ui/checkbox"
-import type { Order } from "./order"
+import { orderStatuses, type Order } from "./order"
 import { ReferenceCell } from "./reference-cell"
 import "./order-status.css"
 
@@ -62,6 +62,8 @@ export const orderColumns: ColumnDef<Order>[] = [
   {
     accessorKey: "id",
     header: "Order",
+    sortingFn: "alphanumeric",
+    sortDescFirst: false,
     cell: ({ row, table }) => {
       const order = row.original
       const openHistory = table.options.meta?.ordersWorkbench?.openHistory
@@ -92,6 +94,7 @@ export const orderColumns: ColumnDef<Order>[] = [
   {
     accessorKey: "customer",
     header: "Customer",
+    sortDescFirst: false,
     cell: ({ row }) => (
       <>
         <div className="font-medium">{row.original.customer}</div>
@@ -105,6 +108,9 @@ export const orderColumns: ColumnDef<Order>[] = [
     accessorKey: "status",
     filterFn: "equalsString",
     header: "Status",
+    sortDescFirst: false,
+    sortingFn: (a, b) =>
+      orderStatuses.indexOf(a.original.status) - orderStatuses.indexOf(b.original.status),
     cell: ({ row }) => (
       <span
         data-order-status={row.original.status}
@@ -118,6 +124,7 @@ export const orderColumns: ColumnDef<Order>[] = [
   {
     accessorKey: "reference",
     header: "Reference",
+    enableSorting: false,
     cell: ({ row, table }) => {
       const workbench = table.options.meta?.ordersWorkbench
       if (!workbench) return row.original.reference
@@ -137,6 +144,9 @@ export const orderColumns: ColumnDef<Order>[] = [
   {
     accessorKey: "createdAt",
     header: "Placed",
+    sortDescFirst: true,
+    sortingFn: (a, b) =>
+      Date.parse(a.original.createdAt) - Date.parse(b.original.createdAt),
     cell: ({ row }) => (
       <time
         dateTime={row.original.createdAt}
@@ -148,7 +158,8 @@ export const orderColumns: ColumnDef<Order>[] = [
   },
   {
     accessorKey: "totalCents",
-    header: () => <div className="text-right">Total</div>,
+    header: "Total",
+    sortDescFirst: true,
     cell: ({ row }) => (
       <div className="text-right font-medium tabular-nums">
         {formatOrderTotal(row.original.totalCents)}

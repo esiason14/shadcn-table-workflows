@@ -217,3 +217,56 @@ it("reads escaped quotes, quoted line breaks, and a trailing blank field", () =>
   expect(() => previewImport(`id,reference\n${order.id},"unterminated`, initialOrders))
     .toThrow("Malformed CSV on line 2.")
 })
+
+it("sorts all matching orders before pagination and keeps focus on the header", async () => {
+  const user = userEvent.setup()
+  const orders = [100, 200, 300].map((totalCents, index) => ({
+    ...initialOrders[index],
+    totalCents,
+  }))
+  render(
+    <OrdersWorkbench
+      initialOrders={orders}
+      initialPageSize={1}
+      initialSorting={[]}
+      api={{ updateReference: vi.fn(), updateStatus: vi.fn() }}
+    />,
+  )
+
+  expect(screen.getByText(orders[0].id)).not.toBeNull()
+  await user.click(screen.getByRole("button", { name: "Next" }))
+
+  const total = screen.getByRole("button", { name: "Total" })
+  total.focus()
+  await user.keyboard("{Enter}")
+
+  expect(screen.getByText("1–1 of 3 orders")).not.toBeNull()
+  expect(screen.getByText(orders[2].id)).not.toBeNull()
+  expect(total.closest("th")?.getAttribute("aria-sort")).toBe("descending")
+  expect(document.activeElement).toBe(total)
+
+  await user.keyboard("{Enter}")
+  expect(screen.getByText(orders[0].id)).not.toBeNull()
+  expect(total.closest("th")?.getAttribute("aria-sort")).toBe("ascending")
+})
+
+it("shares sort state with the mobile control and falls back from a zero page size", async () => {
+  const user = userEvent.setup()
+  render(
+    <OrdersWorkbench
+      initialOrders={initialOrders}
+      initialPageSize={0}
+      api={{ updateReference: vi.fn(), updateStatus: vi.fn() }}
+    />,
+  )
+
+  expect(screen.getByText("1–15 of 200 orders")).not.toBeNull()
+  const sort = screen.getByRole<HTMLSelectElement>("combobox", { name: "Sort by" })
+  expect(sort.value).toBe("createdAt:true")
+  await user.selectOptions(sort, "totalCents:true")
+  const total = screen.getByRole("button", { name: "Total" })
+  expect(total.closest("th")?.getAttribute("aria-sort")).toBe("descending")
+
+  await user.click(total)
+  expect(sort.value).toBe("totalCents:false")
+})
