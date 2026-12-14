@@ -142,3 +142,29 @@ aren’t visible in the table.
 
 The sortable column IDs are `id`, `customer`, `status`, `createdAt`, and
 `totalCents`. The table filters and sorts the loaded orders before paging them.
+
+## Server-side table example
+
+Run `npm run dev` and choose **Try server-side orders**. The example sends search,
+status, sort direction, and page in one request to a local Vite endpoint. The
+endpoint filters and sorts the full demo dataset before returning the requested
+page and matching count. It uses order ID to break ties across pages.
+
+The example keeps the existing page visible while the next request is pending,
+cancels requests for superseded queries, and offers a retry if a request fails.
+It is read-only and runs in the development server. The published static demo
+continues to use the editable client-side workbench.
+
+`GET /api/demo/orders?search=juniper&status=Shipped&sortBy=totalCents&direction=desc&page=0`
+
+```ts
+type OrdersPage = {
+  rows: Order[] // Up to 15 orders for this page
+  total: number // Orders matching the search and status
+  page: number // Zero-based page returned, clamped to the available range
+}
+```
+
+Search waits briefly for typing to pause. Sort, status, and page changes request
+results immediately. Switching examples preserves edits and table state in the
+client-side workbench until the page reloads.

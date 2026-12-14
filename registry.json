@@ -32,6 +32,11 @@
           "target": "@components/orders-workbench/bulk-update-result.tsx"
         },
         {
+          "path": "src/components/orders-workbench/order-table-controls.tsx",
+          "type": "registry:component",
+          "target": "@components/orders-workbench/order-table-controls.tsx"
+        },
+        {
           "path": "src/components/orders-workbench/order-columns.tsx",
           "type": "registry:component",
           "target": "@components/orders-workbench/order-columns.tsx"

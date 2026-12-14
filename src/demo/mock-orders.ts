@@ -4,7 +4,7 @@ import {
   type Order,
   type OrdersApi,
   type StatusUpdateResult,
-} from "@/components/orders-workbench/order"
+} from "../components/orders-workbench/order.ts"
 
 const sampleOrders: Order[] = [
   {
