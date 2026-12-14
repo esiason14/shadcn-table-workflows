@@ -1,15 +1,16 @@
 "use client"
 
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import {
   flexRender,
   getCoreRowModel,
   getFilteredRowModel,
+  getPaginationRowModel,
   useReactTable,
   type ColumnFiltersState,
   type RowSelectionState,
 } from "@tanstack/react-table"
-import { ArrowRight, Search } from "lucide-react"
+import { ArrowRight, Search, Upload } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import {
@@ -28,14 +29,16 @@ import {
   type OrderStatus,
 } from "./order"
 import { BulkUpdateResult, type BulkUpdateFailure } from "./bulk-update-result"
+import { OrderImportPanel } from "./order-import-panel"
 import { orderColumns } from "./order-columns"
 
 interface OrdersWorkbenchProps {
   initialOrders: Order[]
   api: OrdersApi
+  importSampleUrl?: string
 }
 
-export function OrdersWorkbench({ initialOrders, api }: OrdersWorkbenchProps) {
+export function OrdersWorkbench({ initialOrders, api, importSampleUrl }: OrdersWorkbenchProps) {
   const [orders, setOrders] = useState(initialOrders)
   const [auditOrder, setAuditOrder] = useState<Order | null>(null)
   const [search, setSearch] = useState("")
@@ -43,6 +46,8 @@ export function OrdersWorkbench({ initialOrders, api }: OrdersWorkbenchProps) {
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({})
   const [bulkStatus, setBulkStatus] = useState<OrderStatus | "">("")
   const [saving, setSaving] = useState(false)
+  const [importOpen, setImportOpen] = useState(false)
+  const editingDisabled = saving || importOpen
   const [notice, setNotice] = useState("")
   const [failure, setFailure] = useState<BulkUpdateFailure | null>(null)
 
@@ -97,10 +102,11 @@ export function OrdersWorkbench({ initialOrders, api }: OrdersWorkbenchProps) {
   const table = useReactTable({
     data: orders,
     columns: orderColumns,
+    initialState: { pagination: { pageSize: 15 } },
     autoResetPageIndex: false,
     meta: {
       ordersWorkbench: {
-        saving,
+        saving: editingDisabled,
         saveReference,
         openHistory: api.loadHistory ? setAuditOrder : undefined,
       },
@@ -116,8 +122,17 @@ export function OrdersWorkbench({ initialOrders, api }: OrdersWorkbenchProps) {
     onRowSelectionChange: setRowSelection,
     getCoreRowModel: getCoreRowModel(),
     getFilteredRowModel: getFilteredRowModel(),
+    getPaginationRowModel: getPaginationRowModel(),
   })
   const rows = table.getRowModel().rows
+  const matchingCount = table.getPrePaginationRowModel().rows.length
+  const { pageIndex, pageSize } = table.getState().pagination
+  const lastPage = Math.max(0, table.getPageCount() - 1)
+  useEffect(() => {
+    if (pageIndex > lastPage) table.setPageIndex(lastPage)
+  }, [lastPage, pageIndex, table])
+
+  const pageStart = pageIndex * pageSize
   const selectedIds = table
     .getFilteredSelectedRowModel()
     .rows.map((row) => row.id)
@@ -140,6 +155,7 @@ export function OrdersWorkbench({ initialOrders, api }: OrdersWorkbenchProps) {
             value={search}
             onChange={(event) => {
               setSearch(event.target.value)
+              table.resetPageIndex()
               setRowSelection({})
             }}
           />
@@ -157,6 +173,7 @@ export function OrdersWorkbench({ initialOrders, api }: OrdersWorkbenchProps) {
               aria-pressed={statusFilter === status}
               onClick={() => {
                 setStatusFilter(status)
+                table.resetPageIndex()
                 setRowSelection({})
               }}
             >
@@ -165,9 +182,29 @@ export function OrdersWorkbench({ initialOrders, api }: OrdersWorkbenchProps) {
           ))}
         </div>
         <span className="ml-auto shrink-0 text-xs tabular-nums text-muted-foreground">
-          {rows.length} of {orders.length} orders
+          {matchingCount === orders.length
+            ? `${orders.length} ${orders.length === 1 ? "order" : "orders"}`
+            : `${matchingCount} of ${orders.length} orders`}
         </span>
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={editingDisabled}
+          aria-expanded={importOpen}
+          onClick={() => setImportOpen(true)}
+        >
+          <Upload aria-hidden /> Import CSV
+        </Button>
       </div>
+      {importOpen && (
+        <OrderImportPanel
+          orders={orders}
+          api={api}
+          sampleUrl={importSampleUrl}
+          mergeOrders={mergeOrders}
+          onClose={() => setImportOpen(false)}
+        />
+      )}
       {selectedIds.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 border-t border-border bg-secondary px-3 py-3 sm:px-5">
           <span className="mr-auto text-sm font-medium">
@@ -184,7 +221,7 @@ export function OrdersWorkbench({ initialOrders, api }: OrdersWorkbenchProps) {
                 size="sm"
                 variant={bulkStatus === status ? "default" : "outline"}
                 aria-pressed={bulkStatus === status}
-                disabled={saving}
+                disabled={editingDisabled}
                 onClick={() => setBulkStatus(status)}
               >
                 {status}
@@ -192,7 +229,7 @@ export function OrdersWorkbench({ initialOrders, api }: OrdersWorkbenchProps) {
             ))}
           </div>
           <Button
-            disabled={!bulkStatus || saving || !!failure}
+            disabled={!bulkStatus || editingDisabled || !!failure}
             onClick={() =>
               bulkStatus && void applyStatus(selectedIds, bulkStatus)
             }
@@ -204,7 +241,7 @@ export function OrdersWorkbench({ initialOrders, api }: OrdersWorkbenchProps) {
       <BulkUpdateResult
         notice={notice}
         failure={failure}
-        saving={saving}
+        saving={editingDisabled}
         onRetry={
           failure &&
           (failure.kind === "partial" || api.retryUnconfirmedStatusUpdates)
@@ -274,6 +311,24 @@ export function OrdersWorkbench({ initialOrders, api }: OrdersWorkbenchProps) {
           )}
         </TableBody>
       </Table>
+      {table.getPageCount() > 1 && (
+        <nav
+          aria-label="Orders pages"
+          className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-3 py-3 sm:px-5"
+        >
+          <p role="status" className="text-sm tabular-nums text-muted-foreground">
+            {pageStart + 1}–{pageStart + rows.length} of {matchingCount} orders
+          </p>
+          <div className="flex gap-2">
+            <Button variant="outline" size="sm" disabled={!table.getCanPreviousPage()} onClick={() => table.previousPage()}>
+              Previous
+            </Button>
+            <Button variant="outline" size="sm" disabled={!table.getCanNextPage()} onClick={() => table.nextPage()}>
+              Next
+            </Button>
+          </div>
+        </nav>
+      )}
       {auditOrder && api.loadHistory && (
         <OrderAuditHistory
           key={auditOrder.id}

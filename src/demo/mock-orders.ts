@@ -1,11 +1,12 @@
 import type { OrderAuditEntry } from "@/components/order-audit-history/order-audit-history"
-import type {
-  Order,
-  OrdersApi,
-  StatusUpdateResult,
+import {
+  orderStatuses,
+  type Order,
+  type OrdersApi,
+  type StatusUpdateResult,
 } from "@/components/orders-workbench/order"
 
-export const initialOrders: Order[] = [
+const sampleOrders: Order[] = [
   {
     id: "ORD-1048",
     customer: "Fieldwork Studio",
@@ -80,6 +81,27 @@ export const initialOrders: Order[] = [
   },
 ]
 
+const demoOrderCount = 200
+const additionalOrders = Array.from(
+  { length: demoOrderCount - sampleOrders.length },
+  (_, index): Order => {
+    const { customer, email } = sampleOrders[index % sampleOrders.length]
+    const day = new Date(Date.UTC(2026, 11, 7 - Math.floor(index / 4)))
+
+    return {
+      id: `ORD-${1040 - index}`,
+      customer,
+      email,
+      reference: `PO-${4773 - index}`,
+      createdAt: day.toISOString().slice(0, 10),
+      totalCents: 18000 + ((index * 13700) % 275000),
+      status: orderStatuses[Math.floor(index / 3) % orderStatuses.length],
+    }
+  },
+)
+
+export const initialOrders = [...sampleOrders, ...additionalOrders]
+
 export const demoFailureId = "ORD-1047"
 
 export function createMockOrdersApi(orders: Order[]) {
@@ -114,7 +136,7 @@ export function createMockOrdersApi(orders: Order[]) {
       return history.get(id) ?? []
     },
 
-    async updateReference(id, reference) {
+    async updateReference(id, reference, options?: Parameters<OrdersApi["updateReference"]>[2]) {
       await wait()
       const order = storedOrders.get(id)
       if (!order) throw new Error("Order not found.")
@@ -125,12 +147,12 @@ export function createMockOrdersApi(orders: Order[]) {
         field: "Reference",
         before: order.reference,
         after: reference,
-        source: "Inline edit",
+        source: options?.source === "import" ? "CSV import" : "Inline edit",
       })
       return updated
     },
 
-    async updateStatus(ids, status, options = undefined) {
+    async updateStatus(ids, status, options?: Parameters<OrdersApi["updateStatus"]>[2]) {
       await wait()
       const result: StatusUpdateResult = { updated: [], failed: [] }
 
@@ -154,7 +176,8 @@ export function createMockOrdersApi(orders: Order[]) {
           field: "Status",
           before: order.status,
           after: status,
-          source: options?.retry ? "Bulk retry" : "Bulk update",
+          source: options && "source" in options ? "CSV import"
+            : options?.retry ? "Bulk retry" : "Bulk update",
         })
         result.updated.push(updated)
       }
