@@ -6,11 +6,12 @@ import {
   getCoreRowModel,
   getFilteredRowModel,
   getPaginationRowModel,
+  getSortedRowModel,
   useReactTable,
   type ColumnFiltersState,
   type RowSelectionState,
 } from "@tanstack/react-table"
-import { ArrowRight, Search, Upload } from "lucide-react"
+import { ArrowDown, ArrowRight, ArrowUp, ArrowUpDown, Search, Upload } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import {
@@ -32,13 +33,36 @@ import { BulkUpdateResult, type BulkUpdateFailure } from "./bulk-update-result"
 import { OrderImportPanel } from "./order-import-panel"
 import { orderColumns } from "./order-columns"
 
+const orderSortLabels = {
+  id: ["Order · low to high", "Order · high to low"],
+  customer: ["Customer · A to Z", "Customer · Z to A"],
+  status: ["Status · new first", "Status · cancelled first"],
+  createdAt: ["Placed · oldest first", "Placed · newest first"],
+  totalCents: ["Total · low to high", "Total · high to low"],
+} as const
+
+type InitialOrderSort = { id: keyof typeof orderSortLabels; desc: boolean }
+
+const defaultPageSize = 15
+const mobileSortOptions = Object.entries(orderSortLabels).flatMap(([id, labels]) =>
+  labels.map((label, index) => ({ label, id, desc: index === 1 })),
+)
+
 interface OrdersWorkbenchProps {
   initialOrders: Order[]
   api: OrdersApi
   importSampleUrl?: string
+  initialSorting?: readonly [] | readonly [InitialOrderSort]
+  initialPageSize?: number
 }
 
-export function OrdersWorkbench({ initialOrders, api, importSampleUrl }: OrdersWorkbenchProps) {
+export function OrdersWorkbench({
+  initialOrders,
+  api,
+  importSampleUrl,
+  initialSorting = [{ id: "createdAt", desc: true }],
+  initialPageSize = defaultPageSize,
+}: OrdersWorkbenchProps) {
   const [orders, setOrders] = useState(initialOrders)
   const [auditOrder, setAuditOrder] = useState<Order | null>(null)
   const [search, setSearch] = useState("")
@@ -102,7 +126,16 @@ export function OrdersWorkbench({ initialOrders, api, importSampleUrl }: OrdersW
   const table = useReactTable({
     data: orders,
     columns: orderColumns,
-    initialState: { pagination: { pageSize: 15 } },
+    initialState: {
+      pagination: {
+        pageSize: Number.isSafeInteger(initialPageSize) && initialPageSize > 0
+          ? initialPageSize
+          : defaultPageSize,
+      },
+      sorting: [...initialSorting],
+    },
+    enableMultiSort: false,
+    enableSortingRemoval: false,
     autoResetPageIndex: false,
     meta: {
       ordersWorkbench: {
@@ -123,7 +156,10 @@ export function OrdersWorkbench({ initialOrders, api, importSampleUrl }: OrdersW
     getCoreRowModel: getCoreRowModel(),
     getFilteredRowModel: getFilteredRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
+    getSortedRowModel: getSortedRowModel(),
   })
+  const [sort] = table.getState().sorting
+  const mobileSortValue = sort ? `${sort.id}:${sort.desc}` : ""
   const rows = table.getRowModel().rows
   const matchingCount = table.getPrePaginationRowModel().rows.length
   const { pageIndex, pageSize } = table.getState().pagination
@@ -181,6 +217,25 @@ export function OrdersWorkbench({ initialOrders, api, importSampleUrl }: OrdersW
             </Button>
           ))}
         </div>
+        <label className="flex items-center gap-2 text-xs font-medium md:hidden">
+          <span className="text-muted-foreground">Sort by</span>
+          <select
+            className="h-8 rounded-md border border-input bg-background px-2 text-xs focus-visible:outline-2 focus-visible:outline-ring"
+            value={mobileSortValue}
+            onChange={(event) => {
+              const value = event.currentTarget.value
+              const option = mobileSortOptions.find(({ id, desc }) => `${id}:${desc}` === value)
+              if (!option) return
+              table.setSorting([{ id: option.id, desc: option.desc }])
+              table.resetPageIndex()
+            }}
+          >
+            <option value="" disabled>Order provided</option>
+            {mobileSortOptions.map(({ id, desc, label }) => (
+              <option key={`${id}:${desc}`} value={`${id}:${desc}`}>{label}</option>
+            ))}
+          </select>
+        </label>
         <span className="ml-auto shrink-0 text-xs tabular-nums text-muted-foreground">
           {matchingCount === orders.length
             ? `${orders.length} ${orders.length === 1 ? "order" : "orders"}`
@@ -263,19 +318,41 @@ export function OrdersWorkbench({ initialOrders, api, importSampleUrl }: OrdersW
               key={group.id}
               className="border-border hover:bg-transparent"
             >
-              {group.headers.map((header) => (
-                <TableHead
-                  key={header.id}
-                  scope="col"
-                  data-column={header.column.id}
-                  className="h-9 text-xs font-semibold text-muted-foreground"
-                >
-                  {flexRender(
-                    header.column.columnDef.header,
-                    header.getContext(),
-                  )}
-                </TableHead>
-              ))}
+              {group.headers.map((header) => {
+                const { column } = header
+                const direction = column.getIsSorted()
+                const SortIcon = direction === "asc" ? ArrowUp : direction === "desc" ? ArrowDown : ArrowUpDown
+                const label = flexRender(column.columnDef.header, header.getContext())
+
+                return (
+                  <TableHead
+                    key={header.id}
+                    scope="col"
+                    data-column={column.id}
+                    aria-sort={direction ? (direction === "asc" ? "ascending" : "descending") : undefined}
+                    className="h-9 text-xs font-semibold text-muted-foreground"
+                  >
+                    {column.getCanSort() ? (
+                      <button
+                        type="button"
+                        data-sorted={direction || undefined}
+                        className="group flex h-9 w-full items-center gap-1.5 rounded-sm text-left hover:text-foreground focus-visible:text-foreground focus-visible:outline-2 focus-visible:outline-ring data-[sorted]:text-foreground"
+                        onClick={() => {
+                          column.toggleSorting()
+                          table.resetPageIndex()
+                        }}
+                      >
+                        {column.id === "totalCents" && <span className="flex-1" />}
+                        {label}
+                        <SortIcon
+                          aria-hidden
+                          className="size-3.5 shrink-0 opacity-40 group-hover:opacity-100 group-focus-visible:opacity-100 group-data-[sorted]:opacity-100"
+                        />
+                      </button>
+                    ) : label}
+                  </TableHead>
+                )
+              })}
             </TableRow>
           ))}
         </TableHeader>
