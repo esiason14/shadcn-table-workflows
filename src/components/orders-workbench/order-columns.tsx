@@ -38,15 +38,15 @@ export const orderColumns: ColumnDef<Order>[] = [
       <Checkbox
         aria-label="Select all visible orders"
         checked={
-          table.getIsAllRowsSelected() ||
-          (table.getIsSomeRowsSelected() && "indeterminate")
+          table.getIsAllPageRowsSelected() ||
+          (table.getIsSomePageRowsSelected() && "indeterminate")
         }
         disabled={
           table.options.meta?.ordersWorkbench?.saving ||
           !table.getRowModel().rows.length
         }
         onCheckedChange={(checked) =>
-          table.toggleAllRowsSelected(checked === true)
+          table.toggleAllPageRowsSelected(checked === true)
         }
       />
     ),

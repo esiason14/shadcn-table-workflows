@@ -4,6 +4,7 @@ import { cleanup, render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { initialOrders } from "@/demo/mock-orders"
+import { previewImport } from "./order-import"
 import type { OrdersApi } from "./order"
 import { OrdersWorkbench } from "./orders-workbench"
 
@@ -110,4 +111,109 @@ describe("order updates", () => {
       [...request, { retry: true }],
     ])
   })
+})
+
+it("previews CSV changes and reports partial saves without submitting skipped rows", async () => {
+  const [first, second] = initialOrders
+  const updateReference = vi.fn(async () => ({ ...first, reference: "PO,900" }))
+  const updateStatus = vi.fn(async () => ({
+    updated: [],
+    failed: [{ id: first.id, reason: "Sync failed." }],
+  }))
+  const user = renderWorkbench({ updateReference, updateStatus })
+  const csv = `id,reference,status\r\n${first.id},"PO,900",Cancelled\r\n${second.id},,Invalid`
+  const file = new File([csv], "orders.csv", { type: "text/csv" })
+  Object.defineProperty(file, "text", { value: async () => csv })
+
+  await user.click(screen.getByRole("button", { name: "Import CSV" }))
+  await user.upload(screen.getByLabelText("CSV file"), file)
+
+  expect(await screen.findByText(/Invalid status “Invalid”/)).not.toBeNull()
+  expect(screen.getByText("orders.csv")).not.toBeNull()
+  await user.click(screen.getByRole("checkbox", { name: "Show issues only" }))
+  expect(screen.queryByText(/ → PO,900$/)).toBeNull()
+  expect(updateReference).not.toHaveBeenCalled()
+  await user.click(screen.getByRole("button", { name: "Apply 1 update" }))
+
+  expect(await screen.findByText("Reference saved. Status failed: Sync failed.")).not.toBeNull()
+  await user.click(screen.getByRole("checkbox", { name: "Show issues only" }))
+  expect(screen.getByText("Reference saved. Status failed: Sync failed.")).not.toBeNull()
+  expect(updateReference).toHaveBeenCalledExactlyOnceWith(first.id, "PO,900", { source: "import" })
+  expect(updateStatus).toHaveBeenCalledExactlyOnceWith([first.id], "Cancelled", { source: "import" })
+})
+
+it("keeps file totals while paging and filtering the CSV preview", async () => {
+  const [first] = initialOrders
+  const user = renderWorkbench({})
+  const unknownOrders = Array.from({ length: 50 }, (_, index) => `UNKNOWN-${index},NEW-REF`)
+  const csv = ["id,reference", ...unknownOrders, `${first.id},NEW-REF`].join("\n")
+  const file = new File([csv], "orders.csv", { type: "text/csv" })
+  Object.defineProperty(file, "text", { value: async () => csv })
+
+  await user.click(screen.getByRole("button", { name: "Import CSV" }))
+  await user.upload(screen.getByLabelText("CSV file"), file)
+
+  expect(await screen.findByText("1–50 of 51 rows")).not.toBeNull()
+  expect(screen.getByRole("button", { name: "Apply 1 update" })).not.toBeNull()
+
+  await user.click(screen.getByRole("button", { name: "Next" }))
+  expect(screen.getByText("51–51 of 51 rows")).not.toBeNull()
+  expect(screen.getByText(/ → NEW-REF$/)).not.toBeNull()
+
+  await user.click(screen.getByRole("checkbox", { name: "Show issues only" }))
+  expect(screen.queryByRole("navigation", { name: "CSV preview pages" })).toBeNull()
+  expect(screen.getAllByText("Order not found.")).toHaveLength(50)
+  expect(screen.getByText("1 ready · 50 need attention · 0 unchanged")).not.toBeNull()
+})
+
+it("preserves the page on save and resets it when searching", async () => {
+  const user = userEvent.setup()
+  const orders = Array.from({ length: 16 }, (_, index) => ({
+    ...initialOrders[0],
+    id: `PAGE-ORDER-${index + 1}`,
+  }))
+  render(
+    <OrdersWorkbench
+      initialOrders={orders}
+      api={{
+        updateReference: vi.fn(async (id, reference) => ({ ...orders[15], id, reference })),
+        updateStatus: vi.fn(),
+      }}
+    />,
+  )
+
+  expect(screen.getByText("1–15 of 16 orders")).not.toBeNull()
+  await user.click(screen.getByRole("button", { name: "Next" }))
+  expect(screen.getByText("16–16 of 16 orders")).not.toBeNull()
+  await user.click(screen.getByRole("button", { name: /Edit reference for PAGE-ORDER-16/ }))
+  const reference = screen.getByRole("textbox", { name: "Reference for PAGE-ORDER-16" })
+  await user.clear(reference)
+  await user.type(reference, "NEW-REF{Enter}")
+  expect(await screen.findByRole("button", { name: "Edit reference for PAGE-ORDER-16: NEW-REF" })).not.toBeNull()
+  expect(screen.getByText("16–16 of 16 orders")).not.toBeNull()
+
+  await user.click(screen.getByRole("checkbox", { name: "Select all visible orders" }))
+  expect(screen.getByText("1 selected")).not.toBeNull()
+
+  await user.type(screen.getByRole("textbox", { name: "Search orders" }), "PAGE-ORDER-16")
+  expect(await screen.findByText("PAGE-ORDER-16")).not.toBeNull()
+  expect(screen.queryByRole("navigation", { name: "Orders pages" })).toBeNull()
+  expect(screen.queryByText("1 selected")).toBeNull()
+})
+
+it("identifies unsupported and duplicate CSV headers", () => {
+  expect(() => previewImport("id,reference,customer", initialOrders))
+    .toThrow("Unsupported column “customer”.")
+  expect(() => previewImport("id,reference,ID", initialOrders))
+    .toThrow("Duplicate column “id”.")
+})
+
+it("reads escaped quotes, quoted line breaks, and a trailing blank field", () => {
+  const [order] = initialOrders
+  const csv = `id,reference,status\r\n${order.id},"PO ""North""\nAnnex",`
+  expect(previewImport(csv, initialOrders)).toMatchObject([
+    { line: 2, id: order.id, reference: 'PO "North"\nAnnex' },
+  ])
+  expect(() => previewImport(`id,reference\n${order.id},"unterminated`, initialOrders))
+    .toThrow("Malformed CSV on line 2.")
 })

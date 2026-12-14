@@ -11,7 +11,7 @@ export interface OrderAuditEntry {
   field: "Reference" | "Status"
   before: string
   after: string
-  source: "Inline edit" | "Bulk update" | "Bulk retry"
+  source: "Inline edit" | "Bulk update" | "Bulk retry" | "CSV import"
 }
 
 export type LoadOrderAudit = (

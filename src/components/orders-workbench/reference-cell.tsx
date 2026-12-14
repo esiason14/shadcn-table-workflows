@@ -1,6 +1,7 @@
 import { useRef, useState } from "react"
 import { Check, Pencil, X } from "lucide-react"
 import { Input } from "@/components/ui/input"
+import { maxOrderReferenceLength } from "./order"
 
 interface ReferenceCellProps {
   orderId: string
@@ -73,7 +74,7 @@ export function ReferenceCell({
           autoFocus
           readOnly={disabled}
           value={draft}
-          maxLength={30}
+          maxLength={maxOrderReferenceLength}
           aria-label={`Reference for ${orderId}`}
           aria-invalid={Boolean(error)}
           aria-describedby={error ? `reference-error-${orderId}` : undefined}

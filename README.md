@@ -115,3 +115,9 @@ npx shadcn@latest add esiason14/shadcn-table-workflows/order-audit-history
 ```
 
 Render `OrderAuditHistory` when the drawer should open. Pass the order ID, a `loadHistory` function, and an `onClose` callback that unmounts it.
+
+## CSV import
+
+Click **Import CSV** and download the sample to try the workflow. Upload a CSV with an `id` column and at least one of `reference` or `status`. Blank values leave the corresponding field unchanged. Preview the changes, then apply the valid rows. Unknown IDs, duplicate IDs, invalid statuses, and unchanged rows are skipped.
+
+The workbench uses the existing adapter methods for each order. When both fields change, it saves the reference first and reports any partial save in the results. The sample includes an invalid status and uses ORD-1047 to demonstrate a status save failure on the first attempt after a reload. Imports support up to 100 rows per file.

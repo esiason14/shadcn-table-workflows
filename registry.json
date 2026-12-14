@@ -17,6 +17,16 @@
           "target": "@components/orders-workbench/orders-workbench.tsx"
         },
         {
+          "path": "src/components/orders-workbench/order-import-panel.tsx",
+          "type": "registry:component",
+          "target": "@components/orders-workbench/order-import-panel.tsx"
+        },
+        {
+          "path": "src/components/orders-workbench/order-import.ts",
+          "type": "registry:component",
+          "target": "@components/orders-workbench/order-import.ts"
+        },
+        {
           "path": "src/components/orders-workbench/bulk-update-result.tsx",
           "type": "registry:component",
           "target": "@components/orders-workbench/bulk-update-result.tsx"

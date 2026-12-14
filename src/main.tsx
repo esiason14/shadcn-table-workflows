@@ -47,7 +47,7 @@ function App() {
             Orders Workbench
           </h1>
         </div>
-        <OrdersWorkbench initialOrders={initialOrders} api={api} />
+        <OrdersWorkbench initialOrders={initialOrders} api={api} importSampleUrl={"./order-import-sample.csv"} />
         <details className="mt-4 text-sm text-muted-foreground">
           <summary className="w-fit cursor-pointer font-medium text-foreground">
             Try a partial failure
