@@ -1,7 +1,7 @@
 import type { ColumnDef, RowData } from "@tanstack/react-table"
 import { History } from "lucide-react"
 import { Checkbox } from "@/components/ui/checkbox"
-import { orderStatuses, type Order } from "./order"
+import { orderSortRules, type Order, type OrderSortColumn } from "./order"
 import { ReferenceCell } from "./reference-cell"
 import "./order-status.css"
 
@@ -27,6 +27,15 @@ declare module "@tanstack/react-table" {
       openHistory?: (order: Order) => void
       saveReference: (id: string, reference: string) => Promise<void>
     }
+  }
+}
+
+function sortableOrderColumn(id: OrderSortColumn): ColumnDef<Order> {
+  const { compare, descFirst } = orderSortRules[id]
+  return {
+    accessorKey: id,
+    sortDescFirst: descFirst,
+    sortingFn: (a, b) => compare(a.original, b.original),
   }
 }
 
@@ -60,10 +69,8 @@ export const orderColumns: ColumnDef<Order>[] = [
     ),
   },
   {
-    accessorKey: "id",
+    ...sortableOrderColumn("id"),
     header: "Order",
-    sortingFn: "alphanumeric",
-    sortDescFirst: false,
     cell: ({ row, table }) => {
       const order = row.original
       const openHistory = table.options.meta?.ordersWorkbench?.openHistory
@@ -92,9 +99,8 @@ export const orderColumns: ColumnDef<Order>[] = [
     },
   },
   {
-    accessorKey: "customer",
+    ...sortableOrderColumn("customer"),
     header: "Customer",
-    sortDescFirst: false,
     cell: ({ row }) => (
       <>
         <div className="font-medium">{row.original.customer}</div>
@@ -105,12 +111,9 @@ export const orderColumns: ColumnDef<Order>[] = [
     ),
   },
   {
-    accessorKey: "status",
+    ...sortableOrderColumn("status"),
     filterFn: "equalsString",
     header: "Status",
-    sortDescFirst: false,
-    sortingFn: (a, b) =>
-      orderStatuses.indexOf(a.original.status) - orderStatuses.indexOf(b.original.status),
     cell: ({ row }) => (
       <span
         data-order-status={row.original.status}
@@ -142,11 +145,8 @@ export const orderColumns: ColumnDef<Order>[] = [
     },
   },
   {
-    accessorKey: "createdAt",
+    ...sortableOrderColumn("createdAt"),
     header: "Placed",
-    sortDescFirst: true,
-    sortingFn: (a, b) =>
-      Date.parse(a.original.createdAt) - Date.parse(b.original.createdAt),
     cell: ({ row }) => (
       <time
         dateTime={row.original.createdAt}
@@ -157,9 +157,8 @@ export const orderColumns: ColumnDef<Order>[] = [
     ),
   },
   {
-    accessorKey: "totalCents",
+    ...sortableOrderColumn("totalCents"),
     header: "Total",
-    sortDescFirst: true,
     cell: ({ row }) => (
       <div className="text-right font-medium tabular-nums">
         {formatOrderTotal(row.original.totalCents)}

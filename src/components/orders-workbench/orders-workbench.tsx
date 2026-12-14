@@ -11,20 +11,23 @@ import {
   type ColumnFiltersState,
   type RowSelectionState,
 } from "@tanstack/react-table"
-import { ArrowDown, ArrowRight, ArrowUp, ArrowUpDown, Search, Upload } from "lucide-react"
+import { ArrowRight, Search, Upload } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import {
   Table,
   TableBody,
   TableCell,
-  TableHead,
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
 import { OrderAuditHistory } from "../order-audit-history/order-audit-history"
 import {
+  defaultOrderSort,
+  defaultOrdersPageSize,
   orderStatuses,
+  searchableOrderColumns,
+  type OrderSortColumn,
   type Order,
   type OrdersApi,
   type OrderStatus,
@@ -32,6 +35,7 @@ import {
 import { BulkUpdateResult, type BulkUpdateFailure } from "./bulk-update-result"
 import { OrderImportPanel } from "./order-import-panel"
 import { orderColumns } from "./order-columns"
+import { OrderPagination, OrderTableHeader } from "./order-table-controls"
 
 const orderSortLabels = {
   id: ["Order · low to high", "Order · high to low"],
@@ -39,11 +43,9 @@ const orderSortLabels = {
   status: ["Status · new first", "Status · cancelled first"],
   createdAt: ["Placed · oldest first", "Placed · newest first"],
   totalCents: ["Total · low to high", "Total · high to low"],
-} as const
+} as const satisfies Record<OrderSortColumn, readonly [string, string]>
 
-type InitialOrderSort = { id: keyof typeof orderSortLabels; desc: boolean }
-
-const defaultPageSize = 15
+type InitialOrderSort = { id: OrderSortColumn; desc: boolean }
 const mobileSortOptions = Object.entries(orderSortLabels).flatMap(([id, labels]) =>
   labels.map((label, index) => ({ label, id, desc: index === 1 })),
 )
@@ -60,8 +62,8 @@ export function OrdersWorkbench({
   initialOrders,
   api,
   importSampleUrl,
-  initialSorting = [{ id: "createdAt", desc: true }],
-  initialPageSize = defaultPageSize,
+  initialSorting = [defaultOrderSort],
+  initialPageSize = defaultOrdersPageSize,
 }: OrdersWorkbenchProps) {
   const [orders, setOrders] = useState(initialOrders)
   const [auditOrder, setAuditOrder] = useState<Order | null>(null)
@@ -130,7 +132,7 @@ export function OrdersWorkbench({
       pagination: {
         pageSize: Number.isSafeInteger(initialPageSize) && initialPageSize > 0
           ? initialPageSize
-          : defaultPageSize,
+          : defaultOrdersPageSize,
       },
       sorting: [...initialSorting],
     },
@@ -151,7 +153,7 @@ export function OrdersWorkbench({
     },
     getRowId: (order) => order.id,
     getColumnCanGlobalFilter: (column) =>
-      ["id", "customer", "reference"].includes(column.id),
+      searchableOrderColumns.some((id) => id === column.id),
     onRowSelectionChange: setRowSelection,
     getCoreRowModel: getCoreRowModel(),
     getFilteredRowModel: getFilteredRowModel(),
@@ -320,37 +322,18 @@ export function OrdersWorkbench({
             >
               {group.headers.map((header) => {
                 const { column } = header
-                const direction = column.getIsSorted()
-                const SortIcon = direction === "asc" ? ArrowUp : direction === "desc" ? ArrowDown : ArrowUpDown
-                const label = flexRender(column.columnDef.header, header.getContext())
-
                 return (
-                  <TableHead
+                  <OrderTableHeader
                     key={header.id}
-                    scope="col"
-                    data-column={column.id}
-                    aria-sort={direction ? (direction === "asc" ? "ascending" : "descending") : undefined}
-                    className="h-9 text-xs font-semibold text-muted-foreground"
+                    columnId={column.id}
+                    direction={column.getIsSorted() || undefined}
+                    onSort={column.getCanSort() ? () => {
+                      column.toggleSorting()
+                      table.resetPageIndex()
+                    } : undefined}
                   >
-                    {column.getCanSort() ? (
-                      <button
-                        type="button"
-                        data-sorted={direction || undefined}
-                        className="group flex h-9 w-full items-center gap-1.5 rounded-sm text-left hover:text-foreground focus-visible:text-foreground focus-visible:outline-2 focus-visible:outline-ring data-[sorted]:text-foreground"
-                        onClick={() => {
-                          column.toggleSorting()
-                          table.resetPageIndex()
-                        }}
-                      >
-                        {column.id === "totalCents" && <span className="flex-1" />}
-                        {label}
-                        <SortIcon
-                          aria-hidden
-                          className="size-3.5 shrink-0 opacity-40 group-hover:opacity-100 group-focus-visible:opacity-100 group-data-[sorted]:opacity-100"
-                        />
-                      </button>
-                    ) : label}
-                  </TableHead>
+                    {flexRender(column.columnDef.header, header.getContext())}
+                  </OrderTableHeader>
                 )
               })}
             </TableRow>
@@ -389,22 +372,13 @@ export function OrdersWorkbench({
         </TableBody>
       </Table>
       {table.getPageCount() > 1 && (
-        <nav
-          aria-label="Orders pages"
-          className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-3 py-3 sm:px-5"
-        >
-          <p role="status" className="text-sm tabular-nums text-muted-foreground">
-            {pageStart + 1}–{pageStart + rows.length} of {matchingCount} orders
-          </p>
-          <div className="flex gap-2">
-            <Button variant="outline" size="sm" disabled={!table.getCanPreviousPage()} onClick={() => table.previousPage()}>
-              Previous
-            </Button>
-            <Button variant="outline" size="sm" disabled={!table.getCanNextPage()} onClick={() => table.nextPage()}>
-              Next
-            </Button>
-          </div>
-        </nav>
+        <OrderPagination
+          start={pageStart + 1}
+          end={pageStart + rows.length}
+          total={matchingCount}
+          previous={table.getCanPreviousPage() ? table.previousPage : undefined}
+          next={table.getCanNextPage() ? table.nextPage : undefined}
+        />
       )}
       {auditOrder && api.loadHistory && (
         <OrderAuditHistory

@@ -7,6 +7,7 @@ import {
   demoFailureId,
   initialOrders,
 } from "./demo/mock-orders"
+import { ServerOrdersExample } from "./demo/server-orders-example"
 import "./index.css"
 
 const api = createMockOrdersApi(initialOrders)
@@ -17,6 +18,18 @@ function App() {
       ? "dark"
       : "light",
   )
+  const [serverMode, setServerMode] = useState(() =>
+    import.meta.env.DEV && new URLSearchParams(window.location.search).has("server"),
+  )
+
+  function switchDemo() {
+    const next = !serverMode
+    const url = new URL(window.location.href)
+    if (next) url.searchParams.set("server", "")
+    else url.searchParams.delete("server")
+    window.history.replaceState(null, "", url)
+    setServerMode(next)
+  }
   const ThemeIcon = theme === "dark" ? Sun : Moon
 
   return (
@@ -44,19 +57,31 @@ function App() {
       <main className="mx-auto max-w-6xl px-4 py-7 sm:px-8 sm:py-11">
         <div className="mb-5 sm:mb-6">
           <h1 className="text-3xl font-semibold tracking-tight sm:text-[2.375rem]">
-            Orders Workbench
+            {serverMode ? "Server Orders" : "Orders Workbench"}
           </h1>
         </div>
-        <OrdersWorkbench initialOrders={initialOrders} api={api} importSampleUrl={"./order-import-sample.csv"} />
-        <details className="mt-4 text-sm text-muted-foreground">
-          <summary className="w-fit cursor-pointer font-medium text-foreground">
-            Try a partial failure
-          </summary>
-          <p className="mt-2">
-            Select {demoFailureId} and another order, apply a status, then retry
-            the failed order.
-          </p>
-        </details>
+        {import.meta.env.DEV && (
+          <button
+            type="button"
+            onClick={switchDemo}
+            className="mb-4 inline-block rounded-sm text-sm text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            {serverMode ? "Back to Orders Workbench" : "Try server-side orders"}
+          </button>
+        )}
+        {import.meta.env.DEV && serverMode && <ServerOrdersExample />}
+        <div hidden={serverMode}>
+          <OrdersWorkbench initialOrders={initialOrders} api={api} importSampleUrl={"./order-import-sample.csv"} />
+          <details className="mt-4 text-sm text-muted-foreground">
+            <summary className="w-fit cursor-pointer font-medium text-foreground">
+              Try a partial failure
+            </summary>
+            <p className="mt-2">
+              Select {demoFailureId} and another order, apply a status, then retry
+              the failed order.
+            </p>
+          </details>
+        </div>
       </main>
     </div>
   )
