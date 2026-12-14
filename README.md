@@ -2,6 +2,8 @@
 
 A working orders table built with React, TypeScript, Vite, Tailwind CSS, shadcn/ui, and TanStack Table v8. Filter orders, edit a reference inline, and update the status of selected orders in one request.
 
+[Try the live demo](https://esiason14.github.io/shadcn-table-workflows/)
+
 ## Run locally
 
 Use Node.js 20.19 or Node.js 22.12 and newer.
