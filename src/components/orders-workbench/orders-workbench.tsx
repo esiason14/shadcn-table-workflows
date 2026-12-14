@@ -20,6 +20,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { OrderAuditHistory } from "../order-audit-history/order-audit-history"
 import {
   orderStatuses,
   type Order,
@@ -36,6 +37,7 @@ interface OrdersWorkbenchProps {
 
 export function OrdersWorkbench({ initialOrders, api }: OrdersWorkbenchProps) {
   const [orders, setOrders] = useState(initialOrders)
+  const [auditOrder, setAuditOrder] = useState<Order | null>(null)
   const [search, setSearch] = useState("")
   const [statusFilter, setStatusFilter] = useState<OrderStatus | "">("")
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({})
@@ -58,11 +60,17 @@ export function OrdersWorkbench({ initialOrders, api }: OrdersWorkbenchProps) {
     }
   }
 
-  async function applyStatus(ids: string[], status: OrderStatus) {
+  async function applyStatus(
+    ids: string[],
+    status: OrderStatus,
+    options?: { retry: true },
+  ) {
     setSaving(true)
     setNotice("")
     try {
-      const { updated, failed } = await api.updateStatus(ids, status)
+      const { updated, failed } = options
+        ? await api.updateStatus(ids, status, options)
+        : await api.updateStatus(ids, status)
       mergeOrders(updated)
       setFailure(
         failed.length ? { kind: "partial", status, rows: failed } : null,
@@ -90,7 +98,13 @@ export function OrdersWorkbench({ initialOrders, api }: OrdersWorkbenchProps) {
     data: orders,
     columns: orderColumns,
     autoResetPageIndex: false,
-    meta: { ordersWorkbench: { saving, saveReference } },
+    meta: {
+      ordersWorkbench: {
+        saving,
+        saveReference,
+        openHistory: api.loadHistory ? setAuditOrder : undefined,
+      },
+    },
     state: {
       globalFilter: search.trim(),
       columnFilters,
@@ -199,7 +213,7 @@ export function OrdersWorkbench({ initialOrders, api }: OrdersWorkbenchProps) {
                   failure.kind === "partial"
                     ? failure.rows.map(({ id }) => id)
                     : failure.ids
-                void applyStatus(ids, failure.status)
+                void applyStatus(ids, failure.status, { retry: true })
               }
             : undefined
         }
@@ -260,6 +274,15 @@ export function OrdersWorkbench({ initialOrders, api }: OrdersWorkbenchProps) {
           )}
         </TableBody>
       </Table>
+      {auditOrder && api.loadHistory && (
+        <OrderAuditHistory
+          key={auditOrder.id}
+          orderId={auditOrder.id}
+          customer={auditOrder.customer}
+          loadHistory={api.loadHistory}
+          onClose={() => setAuditOrder(null)}
+        />
+      )}
     </section>
   )
 }

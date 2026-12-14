@@ -105,6 +105,9 @@ describe("order updates", () => {
       "2 orders updated to Shipped.",
     )
     const request = [orders.map(({ id }) => id), "Shipped"]
-    expect(updateStatus.mock.calls).toEqual([request, request])
+    expect(updateStatus.mock.calls).toEqual([
+      request,
+      [...request, { retry: true }],
+    ])
   })
 })

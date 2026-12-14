@@ -40,6 +40,26 @@
           "path": "src/components/orders-workbench/order.ts",
           "type": "registry:component",
           "target": "@components/orders-workbench/order.ts"
+        },
+        {
+          "path": "src/components/order-audit-history/order-audit-history.tsx",
+          "type": "registry:component",
+          "target": "@components/order-audit-history/order-audit-history.tsx"
+        }
+      ]
+    },
+    {
+      "name": "order-audit-history",
+      "type": "registry:block",
+      "title": "Order Audit History",
+      "description": "A drawer for reviewing who changed an order, when, and what changed.",
+      "dependencies": ["lucide-react"],
+      "registryDependencies": ["button"],
+      "files": [
+        {
+          "path": "src/components/order-audit-history/order-audit-history.tsx",
+          "type": "registry:component",
+          "target": "@components/order-audit-history/order-audit-history.tsx"
         }
       ]
     }

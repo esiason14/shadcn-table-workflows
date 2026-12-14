@@ -1,3 +1,5 @@
+import type { LoadOrderAudit } from "../order-audit-history/order-audit-history"
+
 export const orderStatuses = [
   "New",
   "Processing",
@@ -26,5 +28,10 @@ export interface OrdersApi {
   // Enable only if repeating the same status update is safe after a lost response.
   retryUnconfirmedStatusUpdates?: boolean
   updateReference(id: string, reference: string): Promise<Order>
-  updateStatus(ids: string[], status: OrderStatus): Promise<StatusUpdateResult>
+  updateStatus(
+    ids: string[],
+    status: OrderStatus,
+    options?: { retry: true },
+  ): Promise<StatusUpdateResult>
+  loadHistory?: LoadOrderAudit
 }
