@@ -1,3 +1,4 @@
+import type { OrderAuditEntry } from "@/components/order-audit-history/order-audit-history"
 import type {
   Order,
   OrdersApi,
@@ -81,13 +82,37 @@ export const initialOrders: Order[] = [
 
 export const demoFailureId = "ORD-1047"
 
-export function createMockOrdersApi(orders: Order[]): OrdersApi {
+export function createMockOrdersApi(orders: Order[]) {
   const storedOrders = new Map(orders.map((order) => [order.id, order]))
+  const history = new Map<string, OrderAuditEntry[]>()
+  let nextEntryId = 1
   let failNextUpdate = true
   const wait = () => new Promise<void>((resolve) => setTimeout(resolve, 400))
 
+  function recordChange(
+    orderId: string,
+    change: Pick<OrderAuditEntry, "field" | "before" | "after" | "source">,
+  ) {
+    if (change.before === change.after) return
+
+    const entry: OrderAuditEntry = {
+      ...change,
+      id: String(nextEntryId++),
+      occurredAt: new Date().toISOString(),
+      actor: "Demo operator",
+    }
+    history.set(orderId, [entry, ...(history.get(orderId) ?? [])])
+  }
+
   return {
     retryUnconfirmedStatusUpdates: true,
+
+    async loadHistory(id, signal) {
+      await wait()
+      signal.throwIfAborted()
+      if (!storedOrders.has(id)) throw new Error("Order not found.")
+      return history.get(id) ?? []
+    },
 
     async updateReference(id, reference) {
       await wait()
@@ -96,10 +121,16 @@ export function createMockOrdersApi(orders: Order[]): OrdersApi {
 
       const updated = { ...order, reference }
       storedOrders.set(id, updated)
+      recordChange(id, {
+        field: "Reference",
+        before: order.reference,
+        after: reference,
+        source: "Inline edit",
+      })
       return updated
     },
 
-    async updateStatus(ids, status) {
+    async updateStatus(ids, status, options = undefined) {
       await wait()
       const result: StatusUpdateResult = { updated: [], failed: [] }
 
@@ -119,10 +150,16 @@ export function createMockOrdersApi(orders: Order[]): OrdersApi {
 
         const updated = { ...order, status }
         storedOrders.set(id, updated)
+        recordChange(id, {
+          field: "Status",
+          before: order.status,
+          after: status,
+          source: options?.retry ? "Bulk retry" : "Bulk update",
+        })
         result.updated.push(updated)
       }
 
       return result
     },
-  }
+  } satisfies OrdersApi
 }

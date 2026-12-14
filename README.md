@@ -4,6 +4,84 @@ A working orders table built with React, TypeScript, Vite, Tailwind CSS, shadcn/
 
 [Try the live demo](https://esiason14.github.io/shadcn-table-workflows/)
 
+## Quick start
+
+From an existing Vite + shadcn project, install the workbench:
+
+```sh
+npx shadcn@latest add esiason14/shadcn-table-workflows/orders-workbench
+```
+
+Replace `src/App.tsx` with this example, then run `npm run dev`. You can edit a reference, filter the table, and select both rows to change their status. The adapter stores changes in memory, so refreshing restores the sample orders.
+
+```tsx
+import { OrdersWorkbench } from "@/components/orders-workbench/orders-workbench"
+import type { Order, OrdersApi } from "@/components/orders-workbench/order"
+
+const initialOrders: Order[] = [
+  {
+    id: "ORD-101",
+    customer: "Fieldwork Studio",
+    email: "orders@fieldwork.example",
+    reference: "PO-101",
+    createdAt: "2026-12-11",
+    totalCents: 12400,
+    status: "New",
+  },
+  {
+    id: "ORD-102",
+    customer: "Juniper Goods",
+    email: "buying@juniper.example",
+    reference: "PO-102",
+    createdAt: "2026-12-12",
+    totalCents: 8650,
+    status: "Processing",
+  },
+]
+
+const orders = new Map(initialOrders.map((order) => [order.id, order]))
+
+const api: OrdersApi = {
+  async updateReference(id, reference) {
+    const order = orders.get(id)
+    if (!order) throw new Error("Order not found.")
+
+    const saved = { ...order, reference }
+    orders.set(id, saved)
+    return saved
+  },
+
+  async updateStatus(ids, status) {
+    const updated: Order[] = []
+    const failed: { id: string; reason: string }[] = []
+
+    for (const id of ids) {
+      const order = orders.get(id)
+      if (!order) {
+        failed.push({ id, reason: "Order not found." })
+        continue
+      }
+
+      const saved = { ...order, status }
+      orders.set(id, saved)
+      updated.push(saved)
+    }
+
+    return { updated, failed }
+  },
+}
+
+export default function App() {
+  return (
+    <main className="mx-auto max-w-6xl p-4 sm:p-8">
+      <OrdersWorkbench initialOrders={initialOrders} api={api} />
+    </main>
+  )
+}
+```
+
+To connect a backend, replace the adapter methods. `updateReference` returns the saved order. `updateStatus` returns updated orders and failed IDs with reasons. A confirmed partial failure retries only the IDs returned in `failed`. Set `retryUnconfirmedStatusUpdates` to `true` only if repeating the same request is safe, including any side effects.
+
 ## Run locally
 
 Use Node.js 20.19 or Node.js 22.12 and newer.
@@ -18,24 +96,22 @@ npm run build
 
 Click a reference and press Enter to save or Escape to cancel. To see a partial failure, select **ORD-1047** and another order, choose a status, and click **Apply status**. ORD-1047 fails on its first attempt. **Retry failed orders** sends only the failed IDs. Reload to reset the demo.
 
-## Install into a shadcn project
-
-Once this repository is public on GitHub, run the following from an existing shadcn project:
-
-```sh
-npx shadcn@latest add esiason14/shadcn-table-workflows/orders-workbench
-```
-
-The root registry points to the same workbench source imported by the Vite demo. Import `OrdersWorkbench` from your components directory and pass `initialOrders` and an `api` implementing the `OrdersApi` interface in `order.ts`.
-
-```tsx
-<OrdersWorkbench initialOrders={orders} api={ordersApi} />
-```
-
-`updateReference` returns the saved order. `updateStatus` returns updated orders and failed IDs with reasons. Set `retryUnconfirmedStatusUpdates` to `true` only if your API can safely repeat the same status update after a lost response, including any side effects. A confirmed partial failure retries only the IDs returned in `failed`. The fixture data and mock API live in `src/demo/mock-orders.ts`.
-
 ## Theming
 
 The workbench inherits your shadcn colors for surfaces, borders, text, and actions. Status badges come with light and dark palettes. To rebrand them, set `--order-new-background` and `--order-new-foreground` on a parent element. Use the same pattern for `processing`, `shipped`, and `cancelled`. Set dark overrides inside your app’s dark theme selector.
 
 The demo starts in your system theme. Use the header button to preview the other theme.
+
+## Order audit history
+
+In the demo, edit an order reference or apply a bulk status update, then click the history icon beside the order ID. Entries show the actor, time, and before and after values. A successful retry appears as **Bulk retry**. Failed requests and unchanged values add no entries. Demo history resets on reload.
+
+For your own workbench, supply `api.loadHistory(orderId, signal)` to show the row history buttons. Return entries newest first. Record the audit entry alongside the successful write in your backend and use the authenticated actor and server time.
+
+To install only the drawer:
+
+```sh
+npx shadcn@latest add esiason14/shadcn-table-workflows/order-audit-history
+```
+
+Render `OrderAuditHistory` when the drawer should open. Pass the order ID, a `loadHistory` function, and an `onClose` callback that unmounts it.

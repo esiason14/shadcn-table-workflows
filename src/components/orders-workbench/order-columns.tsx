@@ -1,4 +1,5 @@
 import type { ColumnDef, RowData } from "@tanstack/react-table"
+import { History } from "lucide-react"
 import { Checkbox } from "@/components/ui/checkbox"
 import type { Order } from "./order"
 import { ReferenceCell } from "./reference-cell"
@@ -23,6 +24,7 @@ declare module "@tanstack/react-table" {
   interface TableMeta<TData extends RowData> {
     ordersWorkbench?: {
       saving: boolean
+      openHistory?: (order: Order) => void
       saveReference: (id: string, reference: string) => Promise<void>
     }
   }
@@ -60,14 +62,32 @@ export const orderColumns: ColumnDef<Order>[] = [
   {
     accessorKey: "id",
     header: "Order",
-    cell: ({ row }) => (
-      <div className="whitespace-nowrap tabular-nums">
-        <div className="font-semibold">{row.original.id}</div>
-        <div className="mt-0.5 text-xs text-muted-foreground sm:hidden">
-          {formatOrderTotal(row.original.totalCents)}
+    cell: ({ row, table }) => {
+      const order = row.original
+      const openHistory = table.options.meta?.ordersWorkbench?.openHistory
+
+      return (
+        <div className="flex items-center gap-1 whitespace-nowrap tabular-nums">
+          <div>
+            <div className="font-semibold">{order.id}</div>
+            <div className="mt-0.5 text-xs text-muted-foreground sm:hidden">
+              {formatOrderTotal(order.totalCents)}
+            </div>
+          </div>
+          {openHistory && (
+            <button
+              type="button"
+              aria-label={`View audit history for ${order.id}`}
+              title="View audit history"
+              onClick={() => openHistory(order)}
+              className="grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+            >
+              <History className="size-4" aria-hidden />
+            </button>
+          )}
         </div>
-      </div>
-    ),
+      )
+    },
   },
   {
     accessorKey: "customer",
