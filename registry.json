@@ -1,0 +1,47 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry.json",
+  "name": "shadcn-table-workflows",
+  "homepage": "https://github.com/esiason14/shadcn-table-workflows",
+  "items": [
+    {
+      "name": "orders-workbench",
+      "type": "registry:block",
+      "title": "Orders Workbench",
+      "description": "An editable orders table with filtering, selection, and retryable bulk status updates.",
+      "dependencies": ["@tanstack/react-table@^8.20.5", "lucide-react"],
+      "registryDependencies": ["button", "checkbox", "input", "table"],
+      "files": [
+        {
+          "path": "src/components/orders-workbench/orders-workbench.tsx",
+          "type": "registry:component",
+          "target": "@components/orders-workbench/orders-workbench.tsx"
+        },
+        {
+          "path": "src/components/orders-workbench/bulk-update-result.tsx",
+          "type": "registry:component",
+          "target": "@components/orders-workbench/bulk-update-result.tsx"
+        },
+        {
+          "path": "src/components/orders-workbench/order-columns.tsx",
+          "type": "registry:component",
+          "target": "@components/orders-workbench/order-columns.tsx"
+        },
+        {
+          "path": "src/components/orders-workbench/order-status.css",
+          "type": "registry:file",
+          "target": "@components/orders-workbench/order-status.css"
+        },
+        {
+          "path": "src/components/orders-workbench/reference-cell.tsx",
+          "type": "registry:component",
+          "target": "@components/orders-workbench/reference-cell.tsx"
+        },
+        {
+          "path": "src/components/orders-workbench/order.ts",
+          "type": "registry:component",
+          "target": "@components/orders-workbench/order.ts"
+        }
+      ]
+    }
+  ]
+}

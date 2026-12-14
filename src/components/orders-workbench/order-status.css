@@ -1,0 +1,36 @@
+:where(.dark, [data-theme="dark"]) [data-order-status] {
+  color-scheme: dark;
+}
+
+:where(.light, [data-theme="light"]) [data-order-status] {
+  color-scheme: light;
+}
+
+[data-order-status="New"] {
+  background-color: var(--order-new-background, light-dark(#eff6ff, #192f4d));
+  color: var(--order-new-foreground, light-dark(#1e40af, #b5d6ff));
+}
+
+[data-order-status="Processing"] {
+  background-color: var(
+    --order-processing-background,
+    light-dark(#fff6dd, #392b13)
+  );
+  color: var(--order-processing-foreground, light-dark(#78350f, #fbd98e));
+}
+
+[data-order-status="Shipped"] {
+  background-color: var(
+    --order-shipped-background,
+    light-dark(#e9f8ef, #17372b)
+  );
+  color: var(--order-shipped-foreground, light-dark(#065f46, #a2e7c5));
+}
+
+[data-order-status="Cancelled"] {
+  background-color: var(
+    --order-cancelled-background,
+    light-dark(#edf1f6, #30394b)
+  );
+  color: var(--order-cancelled-foreground, light-dark(#374151, #d2dbea));
+}

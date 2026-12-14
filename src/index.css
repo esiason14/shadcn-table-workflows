@@ -1,0 +1,53 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--foreground);
+  --color-muted: var(--secondary);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--secondary);
+  --color-accent-foreground: var(--foreground);
+  --color-border: var(--border);
+  --color-input: var(--border);
+  --color-ring: var(--primary);
+  --color-destructive: var(--destructive);
+}
+
+:root {
+  color-scheme: light dark;
+}
+
+.demo {
+  --background: light-dark(#fff, #171e2d);
+  --foreground: light-dark(#171e2d, #edf1f8);
+  --canvas: light-dark(#f7f8fa, #101521);
+  --primary: light-dark(#2548a8, #aac0ff);
+  --primary-foreground: light-dark(#fff, #14234a);
+  --secondary: light-dark(#f1f4f9, #222c40);
+  --muted-foreground: light-dark(#526079, #aab7d0);
+  --border: light-dark(#dce2ec, #3a465d);
+  --destructive: light-dark(#b42318, #ffaaa2);
+
+  min-height: 100vh;
+  background: var(--canvas);
+  color: var(--foreground);
+}
+
+.demo[data-theme="light"] {
+  color-scheme: light;
+}
+
+.demo[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+body {
+  min-width: 320px;
+  font-family: system-ui, sans-serif;
+}
